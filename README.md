@@ -1,65 +1,86 @@
-# ONG — Atividade 1
+# MVP ONG — Gestão de Doadores e Doações
 
-Estrutura inicial de um site de ONG para o Projeto Integrador Extensionista II.
-Criado com `vp create vite`, modelo **Vanilla, JavaScript**, usando Vite+ e Express.
+MVP desenvolvido para o **Projeto Integrador Extensionista II (ADS)** para gestão de doadores, catálogo de itens, campanhas e registro de doações com múltiplos itens.
+
+## Tecnologias e Arquitetura
+
+- **Backend (`server/`):** Node.js, Express 5, `mysql2`, `jsonwebtoken` e `bcryptjs`, estruturado em camadas (`routes` → `controllers` → `services` → `repositories`).
+- **Frontend (`src/`):** Vite+ com Vanilla JavaScript modular (`api`, `state`, `views`, `styles`), comunicando-se com a API via proxy `/api` em `vite.config.ts`.
+- **Banco de Dados (`database/`):** MySQL 8+ (`schema.sql` e `seed.sql`).
 
 ## Requisitos
 
-- Node.js 26 e npm 12 (versões utilizadas neste projeto).
-- Git para clonar o repositório.
+- Node.js 20+ e npm 10+
+- MySQL 8+ (local ou via Docker/Podman)
 
-Não é necessário instalar o Vite+ globalmente: os comandos npm usam a versão local.
-
-## Como executar
-
-Clone o repositório e entre na pasta:
+## Como rodar o projeto
 
 ```sh
-git clone https://github.com/LuizFelipeOliver/mvp-ong.git
-cd mvp-ong
+git clone https://github.com/LuizFelipeOliver/mvp-ong.git && cd mvp-ong
 npm install
+```
+
+1. **Crie o banco e popule os dados iniciais no MySQL:**
+
+```sql
+SOURCE database/schema.sql;
+SOURCE database/seed.sql;
+```
+
+> Alternativa rápida com Podman/Docker caso não tenha MySQL instalado localmente:
+>
+> ```sh
+> podman run -d --name mvp-ong-mysql -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 docker.io/library/mysql:8.4
+> podman exec -i mvp-ong-mysql mysql -uroot -proot < database/schema.sql
+> podman exec -i mvp-ong-mysql mysql -uroot -proot < database/seed.sql
+> ```
+
+2. **Configure as variáveis de ambiente:**
+
+Copie `.env.example` para `.env` e preencha `DB_PASSWORD` e `JWT_SECRET` (e ajuste `DB_HOST`, `DB_PORT`, `DB_USER` se necessário):
+
+```sh
 cp .env.example .env
 ```
 
-No Windows, copie `.env.example` para `.env` pelo explorador de arquivos ou use
-`Copy-Item .env.example .env` no PowerShell.
+No Windows PowerShell: `Copy-Item .env.example .env`.
 
-No primeiro terminal, inicie a API:
+3. **Inicie os servidores (em dois terminais):**
 
 ```sh
+# Terminal 1 (API na porta 3001)
 npm run api
 ```
 
-No segundo terminal, na mesma pasta, inicie a página:
-
 ```sh
+# Terminal 2 (Frontend na porta 5173)
 npm run dev
 ```
 
-Abra **http://localhost:5173**. A página deve mostrar **Status da API: ok** e a data
-e hora retornadas pela API, apresentadas no horário local do navegador.
-Mantenha os dois terminais abertos; use `Ctrl+C` para encerrar cada processo.
+4. Abra **http://localhost:5173** no navegador.
 
-## Configuração e API
+## Usuário de demonstração
 
-O `.env` define `PORT=3001`, a porta da API. Se alterar esse valor, reinicie os
-dois servidores. O Vite encaminha `/api` para essa porta por meio do proxy em
-`vite.config.ts`. A página usa a porta 5173 e avisa se ela já estiver ocupada.
+| Campo  | Valor                |
+| ------ | -------------------- |
+| E-mail | `voluntario@ong.org` |
+| Senha  | `ong123456`          |
 
-O `.env` é ignorado pelo Git; apenas o modelo `.env.example` é publicado.
-Nunca coloque senhas ou tokens em variáveis com prefixo `VITE_`: elas são públicas.
+## Endpoints da API
 
-`GET http://127.0.0.1:3001/api/health` retorna, por exemplo:
+### Públicos
 
-```json
-{
-  "status": "ok",
-  "timestamp": "2026-10-24T12:00:00.000Z"
-}
-```
+- `GET /api/health` — status da API e data/hora atual
+- `POST /api/auth/login` — autenticação e emissão de JWT
 
-A data e hora são geradas a cada consulta. Se a API estiver desligada ou retornar
-uma resposta inválida, a página mostra uma mensagem de indisponibilidade.
+### Protegidos (`Authorization: Bearer <token>` — retornam `401` sem token válido)
+
+- `GET /api/auth/me` — dados do usuário autenticado
+- `GET / POST / PUT / DELETE /api/doadores` — CRUD de doadores (com busca via `?q=`)
+- `GET / POST /api/categorias` — categorias de itens
+- `GET / POST /api/itens` — itens do catálogo e controle de estoque
+- `GET / POST /api/campanhas` — campanhas de arrecadação
+- `GET / POST /api/doacoes`, `PATCH /api/doacoes/:id/status`, `DELETE /api/doacoes/:id` — registro de doações com múltiplos itens, atualização transacional de status e estoque
 
 ## Verificações
 
@@ -69,16 +90,4 @@ npx vp check
 npm run build
 ```
 
-O teste verifica o status HTTP, o campo `status` e a data/hora de `/api/health`.
-O build gera os arquivos estáticos em `dist/`; o proxy descrito acima é para o
-servidor de desenvolvimento, não uma configuração de hospedagem em produção.
-
-## Entrega na plataforma
-
-1. Envie o link público: https://github.com/LuizFelipeOliver/mvp-ong.
-2. Com os dois servidores rodando, abra http://localhost:5173 e tire uma captura
-   **PNG ou JPG**, incluindo a **barra de endereço**, **Status da API: ok** e a
-   **data e hora**. Envie a imagem junto com o link.
-3. Abra o link do repositório em uma janela anônima para conferir o acesso sem login.
-
-Não é necessário hospedar o site para esta atividade: a captura é do projeto local.
+> O arquivo `.env` está no `.gitignore` e não é versionado; apenas `.env.example` é publicado no repositório.

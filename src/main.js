@@ -1,37 +1,92 @@
-document.querySelector("#app").innerHTML = `
-  <main>
-    <p>Projeto Integrador Extensionista II · Atividade 1</p>
-    <h1>ONG</h1>
-    <p>Uma base para conectar pessoas e transformar a comunidade.</p>
-    <section aria-labelledby="connection-title">
-      <h2 id="connection-title">Conexão com a API</h2>
-      <p id="status" role="status">Consultando a API…</p>
-      <p id="timestamp"></p>
-      <code>GET /api/health</code>
-    </section>
-    <footer>Projeto acadêmico · Vite+ e Express</footer>
-  </main>
-`;
+import "./styles/main.css";
+import { apiRequest, setUnauthorizedHandler } from "./api/client.js";
+import { session } from "./state/session.js";
+import { escapeHtml } from "./utils/format.js";
+import { renderCatalogoView } from "./views/catalogo.js";
+import { renderDoacoesView } from "./views/doacoes.js";
+import { renderDoadoresView } from "./views/doadores.js";
+import { renderLoginView } from "./views/login.js";
 
-const status = document.querySelector("#status");
+const VIEWS = {
+  doadores: renderDoadoresView,
+  doacoes: renderDoacoesView,
+  catalogo: renderCatalogoView,
+};
 
-async function showHealth() {
+const appRoot = document.querySelector("#app");
+let currentTab = "doadores";
+
+setUnauthorizedHandler((message) => renderApp(message));
+
+async function checkApiHealth(badge) {
   try {
-    const response = await fetch("/api/health");
-    if (!response.ok) throw new Error("A API não respondeu com sucesso.");
-
-    const health = await response.json();
-    const timestamp = new Date(health.timestamp);
-    if (health.status !== "ok" || Number.isNaN(timestamp.getTime())) {
-      throw new Error("Resposta da API inválida.");
-    }
-
-    status.textContent = `Status da API: ${health.status}`;
-    document.querySelector("#timestamp").textContent =
-      `Data e hora: ${timestamp.toLocaleString("pt-BR")}`;
+    const res = await apiRequest("/health", { auth: false });
+    if (res?.status !== "ok") throw new Error();
+    badge.textContent = "API online";
+    badge.className = "api-badge ok";
   } catch {
-    status.textContent = "Status da API: indisponível. Verifique se a API está em execução.";
+    badge.textContent = "API indisponível";
+    badge.className = "api-badge err";
   }
 }
 
-showHealth();
+async function openTab(tab) {
+  currentTab = tab;
+  appRoot.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  const content = appRoot.querySelector("#page-content");
+  content.innerHTML = `<p class="muted">Carregando...</p>`;
+  await VIEWS[tab](content);
+}
+
+function renderApp(loginMessage = "") {
+  if (!session.isAuthenticated()) {
+    renderLoginView(appRoot, {
+      message: loginMessage,
+      onSuccess: () => {
+        currentTab = "doadores";
+        renderApp();
+      },
+    });
+    return;
+  }
+
+  const user = session.getUser();
+  appRoot.innerHTML = `
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>MVP ONG</h1>
+          <span id="api-badge" class="api-badge">Verificando API...</span>
+        </div>
+        <nav class="nav" aria-label="Navegação principal">
+          <button type="button" class="nav-btn" data-tab="doadores">Doadores</button>
+          <button type="button" class="nav-btn" data-tab="doacoes">Doações</button>
+          <button type="button" class="nav-btn" data-tab="catalogo">Catálogo</button>
+        </nav>
+        <div class="user-area">
+          <span>${escapeHtml(user?.nome ?? user?.email ?? "Voluntário")}</span>
+          <button type="button" id="logout-btn" class="small">Sair</button>
+        </div>
+      </div>
+    </header>
+    <main class="container" id="page-content"></main>
+  `;
+
+  void checkApiHealth(appRoot.querySelector("#api-badge"));
+
+  appRoot.querySelector("#logout-btn").addEventListener("click", () => {
+    session.clear();
+    renderApp();
+  });
+
+  appRoot.querySelector(".nav").addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-tab]")?.dataset.tab;
+    if (tab && tab !== currentTab) void openTab(tab);
+  });
+
+  void openTab(currentTab);
+}
+
+renderApp();

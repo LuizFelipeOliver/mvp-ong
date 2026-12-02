@@ -71,3 +71,14 @@ CREATE TABLE doacao_item (
   FOREIGN KEY (id_doacao) REFERENCES doacao (id_doacao) ON DELETE CASCADE,
   FOREIGN KEY (id_item) REFERENCES item (id_item)
 );
+
+-- 7. Entidade: Usuário (voluntários/operadores autenticados no sistema)
+CREATE TABLE usuario (
+  id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+  nome VARCHAR(150) NOT NULL,
+  email VARCHAR(100) NOT NULL UNIQUE,
+  senha_hash VARCHAR(255) NOT NULL,
+  perfil VARCHAR(20) NOT NULL DEFAULT 'voluntario' CHECK (perfil IN ('admin', 'voluntario')),
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  data_cadastro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
